@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Try-It Color Playground</title>
+
+<style>
+  /* ===== 1. COLORS: change these to change the starting outfit ===== */
+  :root {
+    --shirt-color: #3b82f6;
+    --pants-color: #1f2937;
+    --hair-color: #4a2c1d;
+    --shoes-color: #8b5a3c;
+    --bg-color: #eef2ff;
+
+    /* Light theme (the default) */
+    --page-bg: linear-gradient(135deg, #fde68a, #fbcfe8 50%, #bfdbfe);
+    --text: #26215c;
+    --card-bg: #ffffff;
+    --soft: #f4f4fb;
+    --soft-active: #ede9fe;
+    --shadow: rgba(38, 33, 92, 0.15);
+    --error: #b91c1c;
+    --code-border: transparent;
+  }
+
+  /* Night theme: the night / light code box switches this on */
+  :root[data-theme="night"] {
+    color-scheme: dark;
+    --page-bg: linear-gradient(135deg, #0f172a, #1e1b4b 50%, #312e81);
+    --text: #e0e7ff;
+    --card-bg: #1e1b4b;
+    --soft: #312e81;
+    --soft-active: #4c1d95;
+    --shadow: rgba(0, 0, 0, 0.45);
+    --error: #fca5a5;
+    --code-border: rgba(255, 255, 255, 0.25);
+  }
+
+  /* ===== 2. PAGE ===== */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    min-height: 100vh;
+    padding: 20px;
+    font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    color: var(--text);
+    background: var(--page-bg);
+    transition: background 0.35s ease, color 0.35s ease;
+  }
+
+  header { text-align: center; margin-bottom: 18px; }
+  h1 { font-size: clamp(1.6rem, 4vw, 2.4rem); }
+
+  /* ===== 3. LAYOUT: person | color controls ===== */
+  main {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 18px;
+    max-width: 950px;
+    margin: 0 auto;
+    align-items: center;
+  }
+
+  .card {
+    background: var(--card-bg);
+    border-radius: 24px;
+    padding: 20px;
+    box-shadow: 0 10px 30px var(--shadow);
+    transition: background-color 0.35s ease;
+  }
+
+  .stage {
+    text-align: center;
+    background: var(--bg-color);
+    transition: background-color 0.35s ease;
+  }
+
+  .stage svg { width: 100%; height: min(68vh, 640px); min-height: 420px; }
+
+  /* Name tag: click it and type */
+  .name-label {
+    display: table;                /* white pill: readable on any background */
+    margin: 0 auto;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #26215c;
+    font-size: 0.85rem;
+    font-weight: bold;
+  }
+
+  #name {
+    width: 100%;
+    max-width: 280px;
+    margin: 4px 0 8px;
+    padding: 8px 12px;
+    border: 3px dashed #a78bfa;
+    border-radius: 14px;
+    background: #ffffff;
+    color: #26215c;
+    font: bold 1.4rem "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    text-align: center;
+  }
+
+  /* Snow is drawn on a see-through layer over the person */
+  .stage { position: relative; overflow: hidden; }
+  #snow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+  .tips-button {
+    margin: 4px 6px;
+    padding: 14px 24px;
+    border: 3px solid #3b82f6;
+    border-radius: 999px;
+    background: var(--card-bg);
+    color: inherit;
+    font: inherit;
+    font-size: 1.1rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: transform 0.2s, background 0.2s;
+  }
+
+  .tips-button:hover { transform: scale(1.06); }
+  .tips-button[aria-pressed="true"] { background: #3b82f6; color: #ffffff; }
+
+  /* Snow code box */
+  .command { max-width: 420px; margin: 14px auto 0; }
+  .command label { display: block; font-weight: bold; }
+  .command .code { resize: none; text-align: center; }
+  .command p { margin-top: 6px; font-size: 0.9rem; }
+
+  /* ===== 4. CLOTHING: the SVG reads the color variables ===== */
+  .hair  { fill: var(--hair-color); transition: fill 0.35s ease; }
+  .shoes { fill: var(--shoes-color); transition: fill 0.35s ease; }
+  .shirt { fill: var(--shirt-color); transition: fill 0.35s ease; }
+  .pants { fill: var(--pants-color); transition: fill 0.35s ease; }
+  .outline { stroke: #26215c; stroke-width: 3; stroke-linejoin: round; }
+  /* See-through lines, so folds show on light AND dark colors */
+  .fold { fill: none; stroke: rgba(128, 128, 128, 0.55); stroke-width: 3; stroke-linecap: round; }
+
+  /* Tricky tips */
+  .tips { max-width: 520px; margin: 14px auto 0; text-align: left; line-height: 1.6; }
+  .tips h2 { margin-bottom: 8px; }
+  #tip-count { font-size: 0.85rem; font-weight: bold; color: #7c3aed; }
+  #tip-text { margin-top: 4px; font-size: 1.05rem; }
+  .tips code { padding: 1px 6px; border-radius: 6px; background: var(--soft); font-weight: bold; }
+
+  .tip-topics { display: flex; gap: 8px; margin-bottom: 8px; }
+
+  .tip-topic {
+    padding: 8px 16px;
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background: var(--soft);
+    color: inherit;
+    font: inherit;
+    font-weight: bold;
+    cursor: pointer;
+    transition: transform 0.2s, background 0.2s;
+  }
+
+  .tip-topic:hover { transform: scale(1.05); }
+  .tip-topic[aria-pressed="true"] { border-color: #7c3aed; background: var(--soft-active); }
+
+  .tip-next {
+    margin-top: 12px;
+    padding: 10px 22px;
+    border: none;
+    border-radius: 999px;
+    background: #7c3aed;
+    color: #ffffff;
+    font: inherit;
+    font-weight: bold;
+    cursor: pointer;
+    transition: transform 0.2s, background 0.2s;
+  }
+
+  .tip-next:hover { background: #5b21b6; transform: scale(1.06); }
+
+  /* ===== 5. CONTROLS ===== */
+  h2 { font-size: 1.15rem; letter-spacing: 1px; margin-bottom: 14px; }
+
+  .swatches {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+    gap: 10px;
+  }
+
+  .swatch {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 4px;
+    border: 3px solid transparent;
+    border-radius: 16px;
+    background: var(--soft);
+    color: inherit;
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+  }
+
+  .swatch span {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 2px solid rgba(0, 0, 0, 0.2);
+  }
+
+  .swatch:hover { transform: translateY(-4px); box-shadow: 0 8px 16px var(--shadow); }
+  .swatch[aria-pressed="true"] { border-color: #7c3aed; background: var(--soft-active); font-weight: bold; }
+
+  .picker {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 16px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+
+  input[type="color"] {
+    width: 70px;
+    height: 44px;
+    border: none;
+    background: none;
+    cursor: pointer;
+  }
+
+  .code-label { display: block; margin-top: 14px; font-weight: bold; }
+  .rgb { margin-top: 6px; font-size: 0.85rem; }
+
+  .error { min-height: 1.2em; margin-top: 4px; color: var(--error); font-size: 0.85rem; font-weight: normal; }
+
+  .code {
+    display: block;
+    width: 100%;
+    margin-top: 6px;
+    padding: 12px;
+    border: 2px solid var(--code-border);
+    border-radius: 12px;
+    resize: vertical;
+    background: #26215c;
+    color: #fef08a;
+    caret-color: #ffffff;
+    font-family: Consolas, Menlo, monospace;
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+
+  .actions { text-align: center; margin: 20px 0 12px; }
+
+  #reset {
+    padding: 14px 42px;
+    border: none;
+    border-radius: 999px;
+    background: #7c3aed;
+    color: white;
+    font: inherit;
+    font-size: 1.15rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: transform 0.2s, background 0.2s;
+  }
+
+  #reset:hover { background: #5b21b6; transform: scale(1.06); }
+
+  button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+
+  .lesson { max-width: 700px; margin: 0 auto; text-align: center; line-height: 1.6; }
+
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+
+  .tab {
+    padding: 10px 4px;
+    border: none;
+    border-radius: 14px;
+    background: var(--card-bg);
+    color: inherit;
+    font: inherit;
+    font-weight: bold;
+    cursor: pointer;
+    transition: transform 0.2s, background 0.2s;
+  }
+
+  .tab { font-size: 0.9rem; }
+  .tab:hover { transform: translateY(-3px); }
+  .tab[aria-pressed="true"] { background: #7c3aed; color: white; }
+  [hidden] { display: none; }
+
+  /* ===== 6. SMALL SCREENS: person on top, controls below ===== */
+  @media (max-width: 860px) {
+    main { grid-template-columns: 1fr; }
+    .stage svg { height: 48vh; min-height: 360px; }
+  }
+</style>
+</head>
+
+<body>
+  <header>
+    <h1>🎨 Try-It Color Playground</h1>
+    <p>Pick colors and dress up your character!</p>
+  </header>
+
+  <main>
+    <!-- THE PERSON (drawn with SVG shapes) -->
+    <section class="card stage">
+      <canvas id="snow" aria-hidden="true"></canvas>
+      <label class="name-label" for="name">✏️ Name (click to edit)</label>
+      <input type="text" id="name" value="My Friend" placeholder="Type a name" maxlength="20" autocomplete="off">
+      <svg viewBox="0 0 300 600" role="img" aria-label="A person standing, with hair, wearing a T-shirt, pants and shoes">
+        <ellipse cx="150" cy="570" rx="100" ry="12" fill="#c7d2fe"/>
+
+
+        <!-- Arms and hands -->
+        <g class="outline" fill="#f2bd94">
+          <path d="M92 220 L72 330 Q66 352 76 362 Q90 370 94 350 L116 232 Z"/>
+          <path d="M208 220 L228 330 Q234 352 224 362 Q210 370 206 350 L184 232 Z"/>
+        </g>
+
+        <!-- Neck -->
+        <path class="outline" fill="#f2bd94" d="M134 140 H166 V180 Q150 194 134 180 Z"/>
+
+        <!-- Shoes -->
+        <g class="shoes outline">
+          <path d="M108 530 H144 V562 Q144 570 134 570 H90 Q80 568 84 556 Q90 542 108 540 Z"/>
+          <path d="M192 530 H156 V562 Q156 570 166 570 H210 Q220 568 216 556 Q210 542 192 540 Z"/>
+        </g>
+
+        <!-- PANTS -->
+        <path class="pants outline" d="M109 325 H191 L196 540 H155 L150 390 L145 540 H104 Z"/>
+        <path class="fold" d="M150 340 V386 M115 345 Q125 360 140 350 M185 345 Q175 360 160 350"/>
+
+        <!-- SHIRT -->
+        <path class="shirt outline" d="M130 170 Q150 192 170 170 L204 182 Q220 192 232 248 L200 260 L190 232 L194 338 Q150 348 106 338 L110 232 L100 260 L68 248 Q80 192 96 182 Z"/>
+        <path class="fold" d="M130 176 Q150 200 170 176 M110 232 L114 214 M190 232 L186 214"/>
+
+        <!-- Head, ears, hair and face -->
+        <g class="outline" fill="#f2bd94">
+          <circle cx="100" cy="102" r="10"/>
+          <circle cx="200" cy="102" r="10"/>
+          <ellipse cx="150" cy="96" rx="50" ry="56"/>
+        </g>
+        <path class="hair outline" d="M99 98 Q88 36 150 32 Q214 34 201 98 Q192 82 188 66 Q160 86 112 74 Q104 84 99 98 Z"/>
+        <g fill="#26215c">
+          <circle cx="131" cy="100" r="5"/>
+          <circle cx="169" cy="100" r="5"/>
+        </g>
+        <g fill="none" stroke="#26215c" stroke-width="3" stroke-linecap="round">
+          <path d="M122 88 Q131 83 140 88 M160 88 Q169 83 178 88"/>
+          <path d="M151 104 Q146 116 153 117"/>
+          <path d="M132 126 Q150 142 168 126"/>
+        </g>
+        <g fill="#f08a8a" opacity="0.5">
+          <circle cx="119" cy="118" r="8"/>
+          <circle cx="181" cy="118" r="8"/>
+        </g>
+
+      </svg>
+    </section>
+
+    <!-- COLOR CONTROLS -->
+    <div>
+      <div class="tabs">
+        <button type="button" class="tab" data-tab="name" aria-pressed="false">🏷️ Name</button>
+        <button type="button" class="tab" data-tab="hair" aria-pressed="false">💇 Hair</button>
+        <button type="button" class="tab" data-tab="shirt" aria-pressed="true">👕 Shirt</button>
+        <button type="button" class="tab" data-tab="pants" aria-pressed="false">👖 Pants</button>
+        <button type="button" class="tab" data-tab="shoes" aria-pressed="false">👟 Shoes</button>
+        <button type="button" class="tab" data-tab="bg" aria-pressed="false">🌈 Background</button>
+      </div>
+
+    <section class="card" id="name-panel" hidden>
+        <h2>🏷️ NAME TAG</h2>
+        <label class="code-label" for="name-code">✏️ Write your CSS code</label>
+        <textarea class="code" id="name-code" rows="4" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+        <p class="rgb">Change the words inside " " and the color.</p>
+        <p class="error" id="name-error" role="status"></p>
+      </section>
+
+    <section class="card" id="hair-panel" hidden>
+      <h2>💇 HAIR COLOR</h2>
+      <div class="swatches" data-part="hair"></div>
+      <label class="picker">Pick any color
+        <input type="color" id="hair-picker">
+      </label>
+      <label class="code-label" for="hair-code">✏️ Write your CSS code</label>
+      <textarea class="code" id="hair-code" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <p class="rgb" id="hair-rgb"></p>
+      <p class="error" id="hair-error" role="status"></p>
+    </section>
+
+    <section class="card" id="shirt-panel">
+      <h2>👕 SHIRT COLOR</h2>
+      <div class="swatches" data-part="shirt"></div>
+      <label class="picker">Pick any color
+        <input type="color" id="shirt-picker">
+      </label>
+      <label class="code-label" for="shirt-code">✏️ Write your CSS code</label>
+      <textarea class="code" id="shirt-code" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <p class="rgb" id="shirt-rgb"></p>
+      <p class="error" id="shirt-error" role="status"></p>
+    </section>
+
+    <section class="card" id="pants-panel" hidden>
+      <h2>👖 PANTS COLOR</h2>
+      <div class="swatches" data-part="pants"></div>
+      <label class="picker">Pick any color
+        <input type="color" id="pants-picker">
+      </label>
+      <label class="code-label" for="pants-code">✏️ Write your CSS code</label>
+      <textarea class="code" id="pants-code" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <p class="rgb" id="pants-rgb"></p>
+      <p class="error" id="pants-error" role="status"></p>
+    </section>
+
+    <section class="card" id="shoes-panel" hidden>
+      <h2>👟 SHOES COLOR</h2>
+      <div class="swatches" data-part="shoes"></div>
+      <label class="picker">Pick any color
+        <input type="color" id="shoes-picker">
+      </label>
+      <label class="code-label" for="shoes-code">✏️ Write your CSS code</label>
+      <textarea class="code" id="shoes-code" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <p class="rgb" id="shoes-rgb"></p>
+      <p class="error" id="shoes-error" role="status"></p>
+    </section>
+
+    <section class="card" id="bg-panel" hidden>
+      <h2>🌈 BACKGROUND COLOR</h2>
+      <div class="swatches" data-part="bg"></div>
+      <label class="picker">Pick any color
+        <input type="color" id="bg-picker">
+      </label>
+      <label class="code-label" for="bg-code">✏️ Write your CSS code</label>
+      <textarea class="code" id="bg-code" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <p class="rgb" id="bg-rgb"></p>
+      <p class="error" id="bg-error" role="status"></p>
+    </section>
+    </div>
+  </main>
+
+  <div class="actions">
+    <button type="button" id="reset">↺ Reset</button>
+    <form class="command" id="theme-form">
+      <label for="theme-code">✏️ Write your night / light code</label>
+      <textarea class="code" id="theme-code" rows="3" placeholder="Write the night / light code here…" spellcheck="false"
+                autocapitalize="off" autocomplete="off"></textarea>
+      <p>Can you find the code that makes it night? Press 🕵️ <b>Tricky Tips</b>!</p>
+      <p id="theme-status" role="status"></p>
+    </form>
+
+    <button type="button" class="tips-button" id="tips-button" aria-pressed="false">🕵️ Tricky Tips</button>
+    <div class="card tips" id="tips" hidden>
+      <h2>🕵️ TRICKY TIPS</h2>
+      <div class="tip-topics">
+        <button type="button" class="tip-topic" data-topic="snow" aria-pressed="true">❄️ Snow</button>
+        <button type="button" class="tip-topic" data-topic="night" aria-pressed="false">🌙 Night / Light</button>
+      </div>
+      <p id="tip-count"></p>
+      <p id="tip-text"></p>
+      <button type="button" class="tip-next" id="tip-next"></button>
+    </div>
+
+    <form class="command" id="snow-form">
+      <label for="snow-command">✏️ Write your CSS code</label>
+      <textarea class="code" id="snow-command" rows="3" placeholder="Write the snow code here…" spellcheck="false"
+                autocapitalize="off" autocomplete="off"></textarea>
+      <p>Can you find the right code? Press 🕵️ <b>Tricky Tips</b> if you get stuck!</p>
+      <p id="snow-status" role="status"></p>
+    </form>
+  </div>
+
+  <p class="lesson">
+    💡 <strong>How CSS colors work:</strong> a hex code like <code>#ff0000</code> is
+    <code>#RRGGBB</code>: the amount of red, green and blue light, from 00 (none) to ff (full).
+  </p>
+
+<script>
+  // The preset colors
+  const PRESETS = [
+    { name: "Red",    hex: "#ef4444" },
+    { name: "Blue",   hex: "#3b82f6" },
+    { name: "Green",  hex: "#22c55e" },
+    { name: "Yellow", hex: "#facc15" },
+    { name: "Black",  hex: "#1f2937" },
+    { name: "White",  hex: "#ffffff" },
+    { name: "Purple", hex: "#a855f7" }
+  ];
+
+  // The starting colors, used by the Reset button
+  const ORIGINAL = { hair: "#4a2c1d", shirt: "#3b82f6", pants: "#1f2937", shoes: "#8b5a3c", bg: "#eef2ff" };
+
+  // The background uses "background", the SVG shapes use "fill"
+  const propertyFor = part => part === "bg" ? "background" : "fill";
+  const PARTS = Object.keys(ORIGINAL);
+
+  // Change the color of ONE piece of clothing: "hair", "shirt", "pants", "shoes" or "bg"
+  function setColor(part, hex, typing = false) {
+    // 1. Update the CSS variable. The SVG repaints instantly.
+    document.documentElement.style.setProperty(`--${part}-color`, hex);
+
+    // 2. Keep the color picker in sync
+    document.getElementById(`${part}-picker`).value = hex;
+
+    // Clear any old error message
+    document.getElementById(`${part}-error`).textContent = "";
+
+    // 3. Highlight the matching preset button
+    document.querySelectorAll(`[data-part="${part}"] .swatch`).forEach(button => {
+      button.setAttribute("aria-pressed", button.dataset.hex === hex);
+    });
+
+    // 4. Show the CSS code (but never overwrite it while someone is typing)
+    if (!typing) {
+      document.getElementById(`${part}-code`).value = `.${part} {\n  ${propertyFor(part)}: ${hex};\n}`;
+    }
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    document.getElementById(`${part}-rgb`).textContent = `Same color: rgb(${r}, ${g}, ${b})`;
+  }
+
+  // Turn a CSS color (#f80, orange, rgb(255,136,0)) into #rrggbb.
+  // Returns null if it is not a solid color.
+  function toHex(text) {
+    let value = text.trim().toLowerCase();
+    if (!CSS.supports("color", value)) return null;
+
+    const brush = document.createElement("canvas").getContext("2d");
+    brush.fillStyle = "#010203";        // a marker color
+    brush.fillStyle = value;            // the browser converts it for us
+    const result = brush.fillStyle;
+    if (result === "#010203" && value !== "#010203") return null;
+    return /^#[0-9a-f]{6}$/.test(result) ? result : null;
+  }
+
+  // Build the buttons and connect the pickers
+  PARTS.forEach(part => {
+    const box = document.querySelector(`[data-part="${part}"]`);
+
+    // Some parts get one extra button for their starting color
+    const extra = { hair: "Brown", shoes: "Brown", bg: "Sky" }[part];
+    const colors = extra
+      ? [...PRESETS, { name: extra, hex: ORIGINAL[part] }]
+      : PRESETS;
+
+    colors.forEach(color => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "swatch";
+      button.dataset.hex = color.hex;
+      button.innerHTML = `<span style="background:${color.hex}"></span>${color.name}`;
+      button.addEventListener("click", () => setColor(part, color.hex));
+      box.appendChild(button);
+    });
+
+    document.getElementById(`${part}-picker`)
+      .addEventListener("input", event => setColor(part, event.target.value));
+
+    // Typed CSS code: find "fill: ...;" and apply it right away
+    document.getElementById(`${part}-code`).addEventListener("input", event => {
+      const code = event.target.value.replace(/\/\*[\s\S]*?\*\//g, ""); // skip comments
+      const pattern = part === "bg"
+        ? /background(?:-color)?\s*:\s*([^;{}\n]+)/gi
+        : /fill\s*:\s*([^;{}\n]+)/gi;
+      const lines = [...code.matchAll(pattern)];
+      // Use the last matching line, or the whole box if it is just a color like "blue"
+      const value = lines.length ? lines.at(-1)[1] : code.trim().replace(/;$/, "");
+      const hex = toHex(value);
+      if (hex) {
+        setColor(part, hex, true);
+      } else {
+        document.getElementById(`${part}-error`).textContent =
+          "Keep typing… try blue, black or #ff8800";
+      }
+    });
+  });
+
+  // ===== NAME TAG =====
+  const nameBox = document.getElementById("name");
+  const nameCode = document.getElementById("name-code");
+  const NAME_COLOR = "#26215c";
+  let nameColor = NAME_COLOR;
+
+  // Write the current name and color as CSS code
+  function showNameCode() {
+    const safe = nameBox.value.replace(/["\\]/g, "\\$&"); // protect quotes
+    nameCode.value = `.name::after {\n  content: "${safe}";\n  color: ${nameColor};\n}`;
+    document.getElementById("name-error").textContent = "";
+  }
+
+  function setNameColor(color) {
+    nameColor = color;
+    nameBox.style.color = toHex(color);
+  }
+
+  // Typing on the name tag updates the code
+  nameBox.addEventListener("input", showNameCode);
+
+  // Typing code updates the name tag
+  nameCode.addEventListener("input", () => {
+    const code = nameCode.value;
+    const text = code.match(/content\s*:\s*(["'])((?:\\.|(?!\1)[^\\\n])*)\1/i);
+    // Look for "color:" outside the quoted name
+    const rest = text ? code.replace(text[0], "") : code;
+    const color = rest.match(/(?<![-\w])color\s*:\s*([^;{}\n]+)/i);
+    const problems = [];
+
+    if (text) {
+      nameBox.value = text[2].replace(/\\(.)/g, "$1").slice(0, nameBox.maxLength);
+    } else {
+      problems.push('Write the name like content: "Dara";');
+    }
+
+    if (color && toHex(color[1])) {
+      setNameColor(color[1].trim());
+    } else if (color) {
+      problems.push("Keep typing the color… try blue or #ff8800");
+    }
+
+    document.getElementById("name-error").textContent = problems.join(" ");
+  });
+
+  // Tabs: show one set of controls at a time
+  document.querySelectorAll(".tab").forEach(tab => {
+    tab.addEventListener("click", () => {
+      ["name", ...PARTS].forEach(part => {
+        document.getElementById(`${part}-panel`).hidden = part !== tab.dataset.tab;
+      });
+      document.querySelectorAll(".tab").forEach(other => {
+        other.setAttribute("aria-pressed", other === tab);
+      });
+    });
+  });
+
+  // ===== SNOW =====
+  const sky = document.getElementById("snow");
+  const pen = sky.getContext("2d");
+  const commandBox = document.getElementById("snow-command");
+  let flakes = [];
+  let animation = null;   // not null while the snow is falling
+  let lastTime = null;
+  let typingCode = false; // true while someone is typing in the snow code box
+
+  // A new snowflake. x and y go from 0 (left/top) to 1 (right/bottom)
+  function newFlake(y) {
+    return {
+      x: Math.random(),
+      y: y,
+      size: 6 + Math.random() * 7,        // length of one arm
+      speed: 0.06 + Math.random() * 0.1,  // screens per second
+      swing: Math.random() * Math.PI * 2,
+      kind: Math.floor(Math.random() * FLAKE_STYLES)   // which snowflake style
+    };
+  }
+
+  function drawSnow() {
+    sky.width = sky.clientWidth;          // also clears the canvas
+    sky.height = sky.clientHeight;
+    pen.lineCap = "round";
+    flakes.forEach(flake => {
+      const x = flake.x * sky.width + Math.sin(flake.swing) * 10;
+      drawFlake(x, flake.y * sky.height, flake.size, flake.swing * 0.3, flake.kind);
+    });
+  }
+
+  // ===== SNOWFLAKE STYLES =====
+  // Every flake picks one of these shapes. Add your own style by adding a "case"!
+  const FLAKE_STYLES = 9;
+
+  // Blue edge with a white middle
+  function outline(width) {
+    pen.strokeStyle = "#3b82f6";
+    pen.lineWidth = width + 2;
+    pen.stroke();
+    pen.strokeStyle = "#ffffff";
+    pen.lineWidth = width - 0.5;
+    pen.stroke();
+  }
+
+  // Solid white shape with a blue edge
+  function solid() {
+    pen.fillStyle = "#ffffff";
+    pen.fill();
+    pen.strokeStyle = "#3b82f6";
+    pen.lineWidth = 2.5;
+    pen.stroke();
+  }
+
+  function drawFlake(x, y, size, turn, kind) {
+    pen.save();
+    pen.translate(x, y);
+    pen.rotate(turn);
+    pen.beginPath();
+
+    if (kind === 0) {                 // CLASSIC: arms with little branches
+      for (let arm = 0; arm < 6; arm++) {
+        pen.moveTo(0, 0);
+        pen.lineTo(0, -size);
+        pen.moveTo(-size * 0.3, -size * 0.85);
+        pen.lineTo(0, -size * 0.55);
+        pen.lineTo(size * 0.3, -size * 0.85);
+        pen.rotate(Math.PI / 3);
+      }
+      outline(1.5);
+
+    } else if (kind === 1) {          // ARROWS: arms with pointed tips
+      for (let arm = 0; arm < 6; arm++) {
+        pen.moveTo(0, 0);
+        pen.lineTo(0, -size);
+        pen.moveTo(-size * 0.35, -size * 0.65);
+        pen.lineTo(0, -size);
+        pen.lineTo(size * 0.35, -size * 0.65);
+        pen.rotate(Math.PI / 3);
+      }
+      outline(1.5);
+
+    } else if (kind === 2) {          // DIAMONDS: a diamond at each arm
+      for (let arm = 0; arm < 6; arm++) {
+        pen.moveTo(0, 0);
+        pen.lineTo(0, -size * 0.55);
+        pen.moveTo(0, -size * 0.55);
+        pen.lineTo(size * 0.22, -size * 0.78);
+        pen.lineTo(0, -size);
+        pen.lineTo(-size * 0.22, -size * 0.78);
+        pen.closePath();
+        pen.rotate(Math.PI / 3);
+      }
+      outline(1.5);
+
+    } else if (kind === 3) {          // STAR: simple thick arms
+      for (let arm = 0; arm < 6; arm++) {
+        pen.moveTo(0, 0);
+        pen.lineTo(0, -size);
+        pen.rotate(Math.PI / 3);
+      }
+      outline(2.5);
+
+    } else if (kind === 4) {          // SNOWBALL: round and fluffy
+      pen.arc(0, 0, size * 0.55, 0, Math.PI * 2);
+      solid();
+      pen.beginPath();                // little shine
+      pen.arc(-size * 0.18, -size * 0.18, size * 0.14, 0, Math.PI * 2);
+      pen.fillStyle = "#bfdbfe";
+      pen.fill();
+
+    } else if (kind === 5) {          // HEXAGON: a ring with spokes
+      for (let i = 0; i < 6; i++) {
+        const a = i * Math.PI / 3;
+        const px = Math.sin(a) * size * 0.8;
+        const py = -Math.cos(a) * size * 0.8;
+        if (i === 0) pen.moveTo(px, py); else pen.lineTo(px, py);
+        pen.moveTo(0, 0);
+        pen.lineTo(px, py);
+        pen.moveTo(px, py);
+      }
+      pen.closePath();
+      outline(1.5);
+
+    } else if (kind === 6) {          // DOTS: arms with beads
+      for (let arm = 0; arm < 6; arm++) {
+        pen.moveTo(0, 0);
+        pen.lineTo(0, -size * 0.75);
+        for (const d of [0.4, 0.8]) {
+          pen.moveTo(size * 0.13, -size * d);
+          pen.arc(0, -size * d, size * 0.13, 0, Math.PI * 2);
+        }
+        pen.rotate(Math.PI / 3);
+      }
+      outline(1.5);
+
+    } else if (kind === 7) {          // FERN: lots of tiny branches
+      for (let arm = 0; arm < 6; arm++) {
+        pen.moveTo(0, 0);
+        pen.lineTo(0, -size);
+        for (const d of [0.35, 0.6, 0.85]) {
+          const w = size * 0.28 * (1.1 - d);
+          pen.moveTo(-w, -size * (d + 0.15));
+          pen.lineTo(0, -size * d);
+          pen.lineTo(w, -size * (d + 0.15));
+        }
+        pen.rotate(Math.PI / 3);
+      }
+      outline(1.2);
+
+    } else {                          // SPARKLE: a shiny 4-point star
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4;
+        const r = i % 2 === 0 ? size : size * 0.28;
+        const px = Math.sin(a) * r;
+        const py = -Math.cos(a) * r;
+        if (i === 0) pen.moveTo(px, py); else pen.lineTo(px, py);
+      }
+      pen.closePath();
+      solid();
+    }
+
+    pen.restore();
+  }
+
+  function fall(time) {
+    const seconds = lastTime === null ? 0 : Math.min((time - lastTime) / 1000, 0.05);
+    lastTime = time;
+    flakes.forEach((flake, i) => {
+      flake.y += flake.speed * seconds;
+      flake.swing += 1.5 * seconds;
+      if (flake.y > 1.02) flakes[i] = newFlake(-0.02); // back to the top
+    });
+    drawSnow();
+    animation = requestAnimationFrame(fall);
+  }
+
+  function showSnowState(falling) {
+    document.getElementById("snow-status").textContent =
+      falling ? "❄️ Snow is falling" : flakes.length ? "⏸ Snow stopped" : "No snow yet";
+
+    // Show the matching code (but never overwrite it while someone is typing)
+    if (!typingCode) {
+      commandBox.value = `.snow {\n  display: ${falling ? "play" : "stop"};\n}`;
+    }
+  }
+
+  function dropSnow() {
+    if (animation !== null) { showSnowState(true); return; } // already snowing
+    if (flakes.length === 0) {
+      // Start above the picture so the snow drifts in
+      flakes = Array.from({ length: 60 }, () => newFlake(-Math.random()));
+    }
+    lastTime = null;
+    animation = requestAnimationFrame(fall);
+    showSnowState(true);
+  }
+
+  function stopSnow() {                   // freeze the flakes where they are
+    cancelAnimationFrame(animation);
+    animation = null;
+    showSnowState(false);
+  }
+
+  function clearSnow() {
+    flakes = [];
+    stopSnow();
+    drawSnow();
+    if (!typingCode) commandBox.value = ".snow {\n  display: clear;\n}";
+  }
+
+  window.addEventListener("resize", drawSnow);
+
+  // ===== SNOW CODE: each CSS value runs a function =====
+  // display: play = drop, display: stop = freeze, display: clear = remove
+  const COMMANDS = {
+    drop: dropSnow,
+    play: dropSnow,
+    continue: dropSnow,
+    start: dropSnow,
+    stop: stopSnow,
+    pause: stopSnow,
+    clear: clearSnow
+  };
+
+  // CSS values that run a function
+  const CSS_VALUES = {
+    "animation-play-state": { running: dropSnow, paused: stopSnow },
+    "display": {
+      play: dropSnow, drop: dropSnow, continue: dropSnow, start: dropSnow,
+      stop: stopSnow, pause: stopSnow,
+      clear: clearSnow, none: clearSnow
+    }
+  };
+
+  // Reads the CSS code (the last matching line wins).
+  // The short words (stop, drop, clear...) still work too.
+  function runCommand() {
+    const code = commandBox.value.replace(/\/\*[\s\S]*?\*\//g, "").toLowerCase(); // skip comments
+    const lines = [...code.matchAll(/(animation-play-state|display)\s*:\s*([a-z-]+)\s*;?/g)];
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const run = CSS_VALUES[lines[i][1]][lines[i][2]];
+      if (run) { run(); return true; }
+    }
+    const word = code.trim().match(/^(?:snow\.)?([a-z]+)\s*(?:\(\s*\))?\s*;?$/);
+    if (word && Object.hasOwn(COMMANDS, word[1])) { COMMANDS[word[1]](); return true; }
+    return false;
+  }
+
+  // Typing code runs it as soon as it is complete
+  commandBox.addEventListener("input", () => {
+    typingCode = true;
+    const ok = runCommand();
+    typingCode = false;
+    if (!ok) {
+      document.getElementById("snow-status").textContent = "Not yet… keep trying, or open 🕵️ Tricky Tips";
+    }
+  });
+
+  commandBox.addEventListener("focus", () => commandBox.select()); // easy to type the next code
+  document.getElementById("snow-form").addEventListener("submit", e => e.preventDefault());
+
+  // ===== TRICKY TIPS: each press shows one more clue =====
+  const TIPS = {
+    snow: [
+      "The snow code box is at the bottom of the page. It works like the color boxes: you write CSS code.",
+      "The snow is called <code>.snow</code>. Start with <code>.snow { }</code> and put a line inside.",
+      "Which CSS word shows or hides things? Think about <code>display</code>.",
+      "Write <code>display:</code> and then a word that means go. Try <code>play</code>, <code>drop</code> or <code>continue</code>.",
+      "Answer! <code>.snow { display: play; }</code> drops snow. <code>display: stop;</code> freezes it. <code>display: clear;</code> removes it."
+    ],
+    night: [
+      "The night / light box is near the Reset button. It takes CSS code too.",
+      "The whole page is called <code>.page</code>. Start with <code>.page { }</code> and put a line inside.",
+      "Which word is about how the page looks? Think about <code>theme</code>.",
+      "Write <code>theme:</code> and then a word for the dark time (<code>night</code> or <code>dark</code>) or the bright time (<code>light</code> or <code>day</code>).",
+      "Answer! <code>.page { theme: night; }</code> makes it dark. <code>theme: light;</code> makes it bright again."
+    ]
+  };
+  let topic = "snow";
+  let tipNumber = 0;
+
+  function showTip() {
+    const list = TIPS[topic];
+    document.getElementById("tip-count").textContent = `Tip ${tipNumber + 1} of ${list.length}`;
+    document.getElementById("tip-text").innerHTML = list[tipNumber];
+    document.getElementById("tip-next").textContent =
+      tipNumber === list.length - 1 ? "↺ Start over" : "Next tip ➜";
+    document.querySelectorAll(".tip-topic").forEach(button => {
+      button.setAttribute("aria-pressed", button.dataset.topic === topic);
+    });
+  }
+
+  document.getElementById("tips-button").addEventListener("click", () => {
+    const panel = document.getElementById("tips");
+    panel.hidden = !panel.hidden;
+    document.getElementById("tips-button").setAttribute("aria-pressed", !panel.hidden);
+    if (!panel.hidden) showTip();
+  });
+
+  document.querySelectorAll(".tip-topic").forEach(button => {
+    button.addEventListener("click", () => {
+      topic = button.dataset.topic;
+      tipNumber = 0;
+      showTip();
+    });
+  });
+
+  document.getElementById("tip-next").addEventListener("click", () => {
+    tipNumber = (tipNumber + 1) % TIPS[topic].length;
+    showTip();
+  });
+
+  // ===== LIGHT / NIGHT: written as code =====
+  const themeBox = document.getElementById("theme-code");
+
+  function setTheme(mode, typing = false) {
+    document.documentElement.dataset.theme = mode;
+    document.getElementById("theme-status").textContent = mode === "night" ? "🌙 Night" : "☀️ Light";
+    // Show the code (but never overwrite it while someone is typing)
+    if (!typing) themeBox.value = `.page {\n  theme: ${mode};\n}`;
+  }
+
+  // Accepts theme: night;  color-scheme: dark;  background: light;  or just: night
+  themeBox.addEventListener("input", () => {
+    const code = themeBox.value.replace(/\/\*[\s\S]*?\*\//g, "").toLowerCase(); // skip comments
+    const lines = [...code.matchAll(/(?:theme|color-scheme|background)\s*:\s*([a-z]+)/g)];
+    const value = lines.length ? lines.at(-1)[1] : code.trim().replace(/;$/, "");
+    const mode = { night: "night", dark: "night", light: "light", day: "light" }[value];
+    if (mode) {
+      setTheme(mode, true);
+    } else {
+      document.getElementById("theme-status").textContent = "Not yet… keep trying, or open 🕵️ Tricky Tips";
+    }
+  });
+
+  themeBox.addEventListener("focus", () => themeBox.select());
+  document.getElementById("theme-form").addEventListener("submit", e => e.preventDefault());
+
+  function reset() {
+    setTheme("light", true);              // light, but the code box stays empty
+    themeBox.value = "";
+    clearSnow();
+    commandBox.value = "";                // empty: the player has to find the code
+    PARTS.forEach(part => setColor(part, ORIGINAL[part]));
+    nameBox.value = nameBox.defaultValue; // back to "My Friend"
+    setNameColor(NAME_COLOR);
+    showNameCode();
+  }
+
+  document.getElementById("reset").addEventListener("click", reset);
+  reset(); // set up the page when it first opens
+</script>
+</body>
+</html>
